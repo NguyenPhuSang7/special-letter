@@ -4,6 +4,27 @@
 // monospace characters on one <canvas>.
 'use strict';
 (() => {
+  // The letter and rose live in a fixed square "core" scene. The character
+  // grid around it grows to the screen's shape (taller on phones, wider on
+  // desktops) so the stars and light rays reach every edge.
+  const CW = 7;
+  const CH = 13;
+  const ROWS0 = 46;
+  const COLS0 = Math.floor(ROWS0 * CH / CW);
+  const MAX_STRETCH = 2.4;
+
+  function gridFor(vw, vh) {
+    const a = vw / vh;
+    const core = (COLS0 * CW) / (ROWS0 * CH);
+    if (a < core) {
+      const rows = Math.round((COLS0 * CW) / a / CH);
+      return { cols: COLS0, rows: Math.min(Math.max(rows, ROWS0), Math.round(ROWS0 * MAX_STRETCH)) };
+    }
+    const cols = Math.round((ROWS0 * CH) * a / CW);
+    return { cols: Math.min(Math.max(cols, COLS0), Math.round(COLS0 * MAX_STRETCH)), rows: ROWS0 };
+  }
+
+  function boot(opts) {
   // ---------------------------------------------------------------- timing
   const FPS = 30;
   const STEP = 1 / FPS;
@@ -40,14 +61,15 @@
   const { sin, cos, exp, abs, floor, PI } = Math;
 
   // ---------------------------------------------------------------- grid
-  const CW = 7;
-  const CH = 13;
-  const ROWS = 46;
-  const COLS = floor(ROWS * CH / CW);
+  const W0 = COLS0 * CW;
+  const H0 = ROWS0 * CH;
+  const { cols: COLS, rows: ROWS } = opts.grid;
   const N = ROWS * COLS;
   const W = COLS * CW;
   const H = ROWS * CH;
-  const S = H / 640;
+  const OX = floor((COLS - COLS0) / 2) * CW;
+  const OY = floor((ROWS - ROWS0) / 2) * CH;
+  const S = H0 / 640;
   const FONT_PX = 11.5;
 
   const BG = [0.010, 0.007, 0.012];
@@ -129,15 +151,15 @@
   ]);
 
   // ------------------------------------------------------------ envelope
-  const CX = W / 2;
-  const EW = 0.76 * W;
+  const CX = OX + W0 / 2;
+  const EW = 0.76 * W0;
   const EH = 0.74 * EW;
-  const ECY = 0.55 * H;
+  const ECY = OY + 0.55 * H0;
   const EX0 = CX - EW / 2, EX1 = CX + EW / 2;
   const EY0 = ECY - EH / 2, EY1 = ECY + EH / 2;
   const FLAP_H = 0.50 * EH;
   const TIPY = EY0 + FLAP_H;
-  const HR = 0.062 * H;
+  const HR = 0.062 * H0;
   const HCY = TIPY - 0.25 * HR;
   const XPL = CX - 0.17 * EW, XPR = CX + 0.17 * EW;
   const YPL = EY0 + FLAP_H * (1 - 0.17 * EW / (EW / 2));
@@ -241,7 +263,7 @@
   for (const e of raw) {
     const d = hypot(e.x - IGX, e.y - IGY);
     const nzv = vn(e.x * 0.035 + 4, e.y * 0.035 + 9) * 0.5 + 0.5;
-    const tb = T_SPREAD * (d / MAXD) ** 0.92 + 0.6 * nzv * Math.min(1, d / (0.12 * H));
+    const tb = T_SPREAD * (d / MAXD) ** 0.92 + 0.6 * nzv * Math.min(1, d / (0.12 * H0));
     const i = e.r * COLS + e.c;
     ENVC.push({ i, ch: e.ch, col: e.col, tb, hs: HS[i], hs2: HS2[i], x: e.x, y: e.y });
     if (inSeal(e.x, e.y)) SEALC.push(i);
@@ -271,9 +293,9 @@
 
   // ---------------------------------------------------------------- rose
   const RX = CX;
-  const RR = 0.175 * H;
-  const RY = 0.290 * H;
-  const STEM_Y1 = 0.885 * H;
+  const RR = 0.175 * H0;
+  const RY = OY + 0.290 * H0;
+  const STEM_Y1 = OY + 0.885 * H0;
   const HEAD_B = RY + 1.38 * RR;
   const TOP_Y = RY - 1.1 * RR;
   const STEM_HW = 0.80 * CW;
@@ -298,11 +320,11 @@
     [2.70, 28, 1.45, 0.33, -0.14],
     [3.10, 155, 1.10, 0.26, 0.12],
   ];
-  const THORNS = [[0.60 * H, 1], [0.69 * H, -1], [0.77 * H, 1]];
+  const THORNS = [[OY + 0.60 * H0, 1], [OY + 0.69 * H0, -1], [OY + 0.77 * H0, 1]];
   const GREEN_D = [0.03, 0.14, 0.05];
   const GREEN_L = [0.14, 0.45, 0.18];
 
-  const stemX = (y) => RX + 0.016 * H * sin((y - RY) / (0.17 * H));
+  const stemX = (y) => RX + 0.016 * H0 * sin((y - RY) / (0.17 * H0));
 
   function leafHit(x, y, ax, ay, ang, L, Wd, bend) {
     const ca = cos(ang * D2R), sa = sin(ang * D2R);
@@ -349,7 +371,7 @@
       const sxv = stemX(y);
       if (abs(x - sxv) <= STEM_HW) return ['stem', (x - sxv) / STEM_HW, y];
       for (const [ty, sg] of THORNS) {
-        const f = (y - ty) / (0.028 * H);
+        const f = (y - ty) / (0.028 * H0);
         if (f >= 0 && f <= 1) {
           const e = (x - sxv) * sg - STEM_HW;
           if (e >= 0 && e <= 2.6 * CW * f) return ['thorn', sg];
@@ -468,7 +490,7 @@
     const dx = x - src.x, dy = y - src.y;
     const dd = hypot(dx, dy) + 1e-6;
     return { ts, tk, sx: src.x, sy: src.y, tx: x, ty: y, nx: -dy / dd, ny: dx / dd,
-      amp: uni(-0.12, 0.12) * dd, lift: uni(0.05, 0.13) * H, ph: uni(0, 6.28) };
+      amp: uni(-0.12, 0.12) * dd, lift: uni(0.05, 0.13) * H0, ph: uni(0, 6.28) };
   });
 
   function fpos(f, s) {
@@ -492,7 +514,7 @@
       const x = (c + 0.5) * CW;
       const dx = x - LX, dy = y - LY;
       const a = Math.atan2(dy, dx);
-      const dn = hypot(dx, dy) / (0.55 * H);
+      const dn = hypot(dx, dy) / (0.55 * H0);
       const ab = floor(((a + PI) / (2 * PI)) * NB) % NB;
       BGE.push({ i, ab, dn, halo: HALO[i] === 1 });
     }
@@ -524,7 +546,7 @@
     }
   }
 
-  const MOTES = Array.from({ length: 46 }, () => [uni(0, W), uni(0, H), uni(0.01, 0.04) * H, uni(0, 6.28), uni(0.5, 1.0)]);
+  const MOTES = Array.from({ length: 46 }, () => [uni(0, W), uni(0, H), uni(0.01, 0.04) * H0, uni(0, 6.28), uni(0.5, 1.0)]);
   const STARS = [];
   for (let k = 0; k < 60; k++) {
     const rr = rint(ROWS), cc = rint(COLS);
@@ -532,7 +554,7 @@
   }
 
   // the click lands on the seal
-  const TGX = CX - 0.004 * W, TGY = HCY - 0.015 * H;
+  const TGX = CX - 0.004 * W0, TGY = HCY - 0.015 * H0;
 
   // ------------------------------------------------------------- per-frame
   const CHS = new Array(N).fill(null);
@@ -635,7 +657,7 @@
     if (a < 0 || a > 1.2) return;
     if (a < 0.25) {
       const k = a / 0.25;
-      const rad = 0.03 * H + 0.05 * H * k;
+      const rad = 0.03 * H0 + 0.05 * H0 * k;
       const col = mix([1.0, 0.9, 1.0], [0.85, 0.5, 1.0], k);
       ringCells(TGX, TGY, rad + CW, (i, x, y) => {
         const d = hypot(x - TGX, y - TGY);
@@ -649,7 +671,7 @@
       const aa = a - d0;
       if (aa < 0 || aa > 0.9) continue;
       const k = aa / 0.9;
-      const rad = 0.02 * H + 0.26 * H * (1 - (1 - k) ** 2.2);
+      const rad = 0.02 * H0 + 0.26 * H0 * (1 - (1 - k) ** 2.2);
       const th = (1.7 - 1.0 * k) * CW;
       const al = (1 - k) ** 1.2;
       const col = mix(c0, c1, k);
@@ -663,8 +685,8 @@
     }
     if (a < 0.55) {
       const k = a / 0.55;
-      const l0 = 0.03 * H + 0.05 * H * k;
-      const l1 = 0.06 * H + 0.24 * H * (1 - (1 - k) ** 2);
+      const l0 = 0.03 * H0 + 0.05 * H0 * k;
+      const l1 = 0.06 * H0 + 0.24 * H0 * (1 - (1 - k) ** 2);
       const steps = Math.trunc((l1 - l0) / (CW * 0.9)) + 1;
       for (let n = 0; n < 14; n++) {
         const ang = n * 2 * PI / 14 + 0.2;
@@ -836,7 +858,7 @@
       }
       if (rnd() < 22 * dt) {
         const [x, y] = front[rint(front.length)];
-        smoke.push([x, y - 0.05 * H, uni(-6, 6) * S, -uni(25, 55) * S, 0, uni(1.8, 3.2), uni(0, 6.28)]);
+        smoke.push([x, y - 0.05 * H0, uni(-6, 6) * S, -uni(25, 55) * S, 0, uni(1.8, 3.2), uni(0, 6.28)]);
       }
     }
     if (t > T_R0 + T_FORM && gt > 0.2) {
@@ -930,10 +952,13 @@
   // ---------------------------------------------------------------- state
   let phase = 'sealed'; // 'sealed' -> 'opening'
   let queued = false;
-  let t = 0;   // story clock: holds at the sealed letter until pressed
+  let t = opts.skipIntro ? T_ENV_IN : 0; // story clock: holds at the sealed letter until pressed
   let at = 0;  // ambient clock: keeps running so the stars twinkle
   let lastNow = null;
   let againShown = false;
+  let raf = 0;
+  const events = new AbortController();
+  const on = { signal: events.signal };
 
   function open() {
     if (phase !== 'sealed') return;
@@ -963,19 +988,18 @@
     againShown = false;
   }
 
-  sealBtn.addEventListener('click', open);
-  sealBtn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
-  sealBtn.addEventListener('pointerleave', () => { hover = false; });
-  sealBtn.addEventListener('focus', () => { if (sealBtn.matches(':focus-visible')) hover = true; });
-  sealBtn.addEventListener('blur', () => { hover = false; });
-  again.addEventListener('click', () => { reset(); sealBtn.focus({ preventScroll: true }); });
+  sealBtn.addEventListener('click', open, on);
+  sealBtn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; }, on);
+  sealBtn.addEventListener('pointerleave', () => { hover = false; }, on);
+  sealBtn.addEventListener('focus', () => { if (sealBtn.matches(':focus-visible')) hover = true; }, on);
+  sealBtn.addEventListener('blur', () => { hover = false; }, on);
+  again.addEventListener('click', () => { reset(); sealBtn.focus({ preventScroll: true }); }, on);
   window.addEventListener('keydown', (e) => {
     if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) reset();
-  });
-  window.addEventListener('resize', layout);
+  }, on);
 
   function tick(ms) {
-    requestAnimationFrame(tick);
+    raf = requestAnimationFrame(tick);
     const now = ms / 1000;
     if (lastNow === null) { lastNow = now; return; }
     if (now - lastNow < STEP - 0.002) return;
@@ -1002,6 +1026,39 @@
     draw();
   }
 
+  reset();
+  t = opts.skipIntro ? T_ENV_IN : 0;
   layout();
-  requestAnimationFrame(tick);
+  raf = requestAnimationFrame(tick);
+
+  return {
+    grid: opts.grid,
+    layout,
+    sealed: () => phase === 'sealed',
+    introDone: () => t >= T_ENV_IN,
+    destroy() { cancelAnimationFrame(raf); events.abort(); },
+  };
+  } // boot
+
+  // Rotating the phone (or a big window resize) while the letter is still
+  // sealed rebuilds the grid for the new shape. Smaller changes, such as a
+  // mobile address bar sliding away, only rescale. Once the letter is open
+  // the animation is never interrupted; it just rescales to fit.
+  let scene = boot({ grid: gridFor(window.innerWidth, window.innerHeight), skipIntro: false });
+  let pending = 0;
+  window.addEventListener('resize', () => {
+    scene.layout();
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      const next = gridFor(window.innerWidth, window.innerHeight);
+      const cur = scene.grid;
+      const shift = Math.max(abs1(next.cols, cur.cols), abs1(next.rows, cur.rows));
+      if (scene.sealed() && shift > 0.15) {
+        const skipIntro = scene.introDone();
+        scene.destroy();
+        scene = boot({ grid: next, skipIntro });
+      }
+    }, 200);
+  });
+  function abs1(a, b) { return Math.abs(a - b) / b; }
 })();

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>For You</title>
+  <meta name="description" content="A sealed letter, just for you.">
+  <meta name="theme-color" content="#000000">
+  <style>
+    :root {
+      --paper: #d9ab70;
+      --seal: #f29ac2;
+      --sky: #bcd6ff;
+      color-scheme: dark;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", Menlo, ui-monospace, monospace;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background: #7f2147; color: #ffe4ef; }
+
+    .stage {
+      position: relative;
+      container-type: size;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .seal {
+      position: absolute;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .seal:focus { outline: none; }
+    .seal:focus-visible { outline: 2px solid var(--seal); outline-offset: 8px; }
+    .seal:disabled { cursor: default; visibility: hidden; }
+
+    .hint, .again {
+      position: absolute;
+      left: 50%;
+      font: inherit;
+      font-size: clamp(12px, 2.5cqw, 16px);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translate(-50%, 6px);
+      transition:
+        opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 0s linear 0.9s;
+      visibility: hidden;
+    }
+    .hint.is-visible, .again.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+      visibility: visible;
+      transition-delay: 0.5s, 0.5s, 0s;
+    }
+    .hint.is-visible { animation: breathe 4.4s ease-in-out 1.4s infinite; }
+    @keyframes breathe { 50% { opacity: 0.62; } }
+
+    .hint { margin: 0; color: var(--paper); pointer-events: none; }
+    .hint .on-touch { display: none; }
+    @media (hover: none), (pointer: coarse) {
+      .hint .on-mouse { display: none; }
+      .hint .on-touch { display: inline; }
+    }
+
+    .again {
+      bottom: 3.5%;
+      padding: 0.6em 1em;
+      border: 0;
+      background: none;
+      color: var(--sky);
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: rgb(188 214 255 / 0.4);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.35em;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .again:hover { color: #fff; text-decoration-color: rgb(255 255 255 / 0.8); }
+    .again:focus { outline: none; }
+    .again:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hint.is-visible { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="stage">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <button class="seal" id="seal" type="button" aria-label="Open the letter"></button>
+    <p class="hint" id="hint" aria-hidden="true"><span class="on-mouse">Click</span><span class="on-touch">Tap</span> the seal to open</p>
+    <button class="again" id="again" type="button" tabindex="-1">Read it again</button>
+  </main>
+  <script src="letter.js"></script>
+</body>
+</html>
